@@ -203,7 +203,7 @@ function renderCDN(result, url) {
     <div class="grid">
       ${result.providers.map((p) => tile({
         ...p,
-        meta: p.servesPage ? 'Serves page' : p.requests ? plural(p.requests, 'asset') : '',
+        meta: p.provider || (p.servesPage ? 'Serves page' : p.requests ? plural(p.requests, 'asset') : ''),
         help: p.detected ? p.evidence.join('\n') : `${p.name} not detected`,
       })).join('')}
     </div>`;

@@ -21,7 +21,8 @@ SEO & Tech Analyzer is a Chrome extension designed to provide a comprehensive an
   - CSS frameworks: Bootstrap, Foundation, Bulma, Tailwind CSS
 
 - **CDN Detection**, from the page's response headers (who serves the page) and from the hosts of its assets:
-  - Cloudflare, Akamai, Amazon CloudFront, Fastly, StackPath, unpkg, jsDelivr, other/custom CDN domains
+  - Cloudflare, Akamai, Amazon CloudFront, Fastly, StackPath, unpkg, jsDelivr
+  - Other: custom CDN domains, plus Vercel, Netlify, Azure Front Door, Google Cloud, Bunny CDN, KeyCDN, Sucuri and Imperva from their headers
 
 - **Analytics Detection**, showing the tracking IDs found:
   - Google Analytics, Google Tag Manager, Matomo (and Matomo Cloud), Adobe Tag Manager
