@@ -43,6 +43,16 @@ Hover any row for details, and use **Re-Test!** to run the analysis again.
 4. Click on "Load unpacked" and select the folder where you downloaded this repository.
 5. The SEO & Tech Analyzer extension should now appear in your extensions list.
 
+## Packaging
+
+To build the zip for the Chrome Web Store and Microsoft Edge Add-ons, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File package.ps1
+```
+
+It writes `dist/seo-tech-analyzer-<version>.zip` with only the files the extension needs. Bump `version` in `manifest.json` before each store update.
+
 ## Usage
 
 1. Navigate to any web page you want to analyze.
