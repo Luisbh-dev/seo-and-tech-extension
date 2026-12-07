@@ -1,45 +1,46 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>SEO & Tech Analyzer</title>
+  <meta charset="utf-8">
+  <title>SEO &amp; Tech Analyzer</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="container">
-    <h1>SEO & Tech Analyzer</h1>
-    <div class="tabs">
-      <button class="tablinks" id="openSEO">SEO</button>
-      <button class="tablinks" id="openTech">Technologies</button>
-      <button class="tablinks" id="openCDN">CDN</button>
-      <button class="tablinks" id="openAnalytics">Analytics</button>
-      <button class="tablinks" id="openSecurity">Security</button>
-    </div>
-    <div id="loading" class="loading">
-      <div class="spinner"></div>
-    </div>
-    <div id="SEO" class="tabcontent">
-      <div id="seoScore"><h2>SEO Score</h2></div>
-      <div id="seoResults"></div>
-      <div id="seoRecommendations"><h2>SEO Recommendations</h2></div>
-    </div>
-    <div id="Tech" class="tabcontent">
-      <div id="techResults"></div>
-    </div>
-    <div id="CDN" class="tabcontent">
-      <div id="cdnResults"></div>
-    </div>
-    <div id="Analytics" class="tabcontent">
-      <div id="analyticsResults"></div>
-    </div>
-    <div id="Security" class="tabcontent">
-      <div id="securityResults"></div>
-    </div>
+  <div class="app">
+    <header class="app-header">
+      <img src="icons/seo_tech_analyzer_icon.png" alt="" class="app-logo">
+      <h1>SEO &amp; Tech Analyzer</h1>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Analysis sections">
+      <button type="button" class="tab" role="tab" id="tab-seo" data-tab="seo" aria-controls="panel-seo"><span data-icon="tabSeo"></span>SEO</button>
+      <button type="button" class="tab" role="tab" id="tab-tech" data-tab="tech" aria-controls="panel-tech"><span data-icon="tabTech"></span>Technologies</button>
+      <button type="button" class="tab" role="tab" id="tab-cdn" data-tab="cdn" aria-controls="panel-cdn"><span data-icon="tabCdn"></span>CDN</button>
+      <button type="button" class="tab" role="tab" id="tab-analytics" data-tab="analytics" aria-controls="panel-analytics"><span data-icon="tabAnalytics"></span>Analytics</button>
+      <button type="button" class="tab" role="tab" id="tab-security" data-tab="security" aria-controls="panel-security"><span data-icon="tabSecurity"></span>Security</button>
+    </nav>
+
+    <main>
+      <section class="panel" id="panel-seo" role="tabpanel" aria-labelledby="tab-seo"></section>
+      <section class="panel" id="panel-tech" role="tabpanel" aria-labelledby="tab-tech"></section>
+      <section class="panel" id="panel-cdn" role="tabpanel" aria-labelledby="tab-cdn"></section>
+      <section class="panel" id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics"></section>
+      <section class="panel" id="panel-security" role="tabpanel" aria-labelledby="tab-security"></section>
+    </main>
   </div>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+
+  <script src="js/brand-paths.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/collectors.js"></script>
   <script src="js/seo.js"></script>
   <script src="js/technologies.js"></script>
   <script src="js/cdn.js"></script>
   <script src="js/analytics.js"></script>
   <script src="js/security.js"></script>
+  <script src="js/pagespeed.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/popup.js"></script>
 </body>
 </html>

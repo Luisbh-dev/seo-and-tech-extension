@@ -1,9 +1,22 @@
-function detectAnalytics() {
-  const analyticsData = {
-      "Google Analytics": !!document.querySelector('script[src*="google-analytics.com/ga.js"], script[src*="google-analytics.com/analytics.js"]'),
-      "Google Tag Manager": !!document.querySelector('script[src*="googletagmanager.com/gtm.js"], script[src*="googletagmanager.com/gtag/js"]'),
-      "Matomo": !!document.querySelector('script[src*="matomo.js"]') || !!document.querySelector('script[src*="cdn.matomo.cloud"]'),
-      "Adobe Tag Manager": !!document.querySelector('script[src*="assets.adobedtm.com"]')
-  };
-  return analyticsData;
+// Analytics tools shown in the Analytics tab (detection runs in collectTechData).
+
+const ANALYTICS_TOOLS = [
+  { name: 'Google Analytics', icon: 'googleanalytics' },
+  { name: 'Google Tag Manager', icon: 'googletagmanager' },
+  { name: 'Matomo', icon: 'matomo' },
+  { name: 'Adobe Tag Manager', icon: 'adobe' },
+];
+
+function analyzeAnalytics(techData) {
+  // Comes from the page's own JS world: keep only well-formed values.
+  const found = techData?.analytics && typeof techData.analytics === 'object' ? techData.analytics : {};
+  const tools = ANALYTICS_TOOLS.map((t) => {
+    const ids = Array.isArray(found[t.name]?.ids) ? found[t.name].ids : [];
+    return {
+      ...t,
+      detected: !!found[t.name]?.detected,
+      ids: ids.filter((id) => typeof id === 'string').map((id) => id.slice(0, 40)).slice(0, 4),
+    };
+  });
+  return { tools, detected: tools.filter((t) => t.detected).length };
 }

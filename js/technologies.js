@@ -1,49 +1,63 @@
-function detectTechnologies() {
-  const techData = {
-    // CMS
-    "WordPress": !!document.querySelector('meta[name="generator"][content*="WordPress"]') ||
-                  !!document.querySelector('link[href*="/wp-content"]') ||
-                  !!document.querySelector('link[href*="/wp-includes"]') ||
-                  !!document.querySelector('script[src*="/wp-content"]') ||
-                  !!document.querySelector('script[src*="/wp-includes"]'),
-    "PrestaShop": !!document.querySelector('meta[name="generator"][content*="PrestaShop"]') ||
-                  !!document.querySelector('link[rel="stylesheet"][href*="prestashop"]') ||
-                  !!document.querySelector('script[src*="prestashop"]') ||
-                  !!document.querySelector('body[data-controller*="ps_"]') ||
-                  !!document.querySelector('div#prestashop') ||
-                  !!document.querySelector('meta[content*="PrestaShop"]'),
-    "Adobe Experience Manager": !!document.querySelector('meta[name="generator"][content*="AEM"]'),
-    "Drupal": !!document.querySelector('meta[name="Generator"][content*="Drupal"]') || 
-              !!document.querySelector('script[src*="/misc/drupal.js"]'),
-    "Joomla": !!document.querySelector('meta[name="generator"][content*="Joomla"]') || 
-              !!document.querySelector('link[href*="/templates/joomla"]') || 
-              !!document.querySelector('script[src*="media/system/js/core.js"]'),
+// Technology groups shown in the Technologies tab. Detection itself runs in the page
+// (collectTechData in collectors.js); this file only decides what is shown and how.
 
-    // Front-end Technologies
-    "Angular": !!document.querySelector('[ng-version]'),
-    "React": !!document.querySelector('[data-reactroot], [data-reactid]'),
-    "Vue.js": !!document.querySelector('[data-vue-root], [data-vue-version]'),
-    "Next.js": !!document.querySelector('script[src*="_next/static"]'),
-    "Astro": !!document.querySelector('astro-island') || !!document.querySelector('script[src*="astro/client"]') || 
-             !!document.querySelector('[data-astro]') || 
-             !!Array.from(document.querySelectorAll('*')).some(el => Array.from(el.attributes).some(attr => attr.name.startsWith('data-astro'))),
-    "jQuery": !!window.jQuery || !!document.querySelector('script[src*="jquery.js"]') || 
-              !!document.querySelector('script[src*="jquery-migrate"]') || 
-              !!document.querySelector('script[src*="jquery"]'),
+const TECH_GROUPS = [
+  {
+    title: 'Content Management System (CMS)',
+    items: [
+      { name: 'WordPress', icon: 'wordpress' },
+      { name: 'PrestaShop', icon: 'prestashop' },
+      { name: 'Adobe Experience Manager', icon: 'aem' },
+      { name: 'Drupal', icon: 'drupal' },
+      { name: 'Joomla', icon: 'joomla' },
+    ],
+  },
+  {
+    title: 'Front-end Technologies',
+    items: [
+      { name: 'Angular', icon: 'angular' },
+      { name: 'React', icon: 'react' },
+      { name: 'Vue.js', icon: 'vuedotjs' },
+      { name: 'Next.js', icon: 'nextdotjs' },
+      { name: 'Astro', icon: 'astro' },
+      { name: 'jQuery', icon: 'jquery' },
+    ],
+  },
+  {
+    title: 'JavaScript Libraries',
+    items: [
+      { name: 'Lodash', icon: 'lodash' },
+      { name: 'D3.js', icon: 'd3' },
+      { name: 'Chart.js', icon: 'chartdotjs' },
+      { name: 'Three.js', icon: 'threedotjs' },
+      { name: 'Moment.js', icon: 'moment' },
+    ],
+  },
+  {
+    title: 'CSS Frameworks',
+    items: [
+      { name: 'Bootstrap', icon: 'bootstrap' },
+      { name: 'Foundation', icon: 'foundation' },
+      { name: 'Bulma', icon: 'bulma' },
+      { name: 'Tailwind CSS', icon: 'tailwindcss' },
+    ],
+  },
+];
 
-    // CSS Frameworks
-    "Bootstrap": !!document.querySelector('link[href*="bootstrap"]') || !!document.querySelector('script[src*="bootstrap"]'),
-    "Foundation": !!document.querySelector('link[href*="foundation"]'),
-    "Bulma": !!document.querySelector('link[href*="bulma"]'),
-    "Tailwind CSS": !!document.querySelector('link[href*="tailwind"]'),
-
-    // JavaScript Libraries
-    "Lodash": !!document.querySelector('script[src*="lodash"]'),
-    "D3.js": !!document.querySelector('script[src*="d3"]'),
-    "Chart.js": !!document.querySelector('script[src*="chart"]'),
-    "Three.js": !!document.querySelector('script[src*="three"]'),
-    "Moment.js": !!document.querySelector('script[src*="moment"]')
-  };
-
-  return techData;
+function analyzeTechnologies(techData) {
+  // collectTechData runs in the page's own JS world, so treat its output as untrusted.
+  const tech = techData?.tech && typeof techData.tech === 'object' ? techData.tech : {};
+  const groups = TECH_GROUPS.map((group) => ({
+    title: group.title,
+    items: group.items.map((item) => {
+      const found = tech[item.name];
+      return {
+        ...item,
+        detected: !!found?.detected,
+        version: found?.detected && typeof found.version === 'string' ? found.version.slice(0, 24) : null,
+      };
+    }),
+  }));
+  const detected = groups.reduce((n, g) => n + g.items.filter((i) => i.detected).length, 0);
+  return { groups, detected };
 }

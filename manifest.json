@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "SEO & Tech Analyzer",
-  "version": "1.6",
-  "description": "Analyze SEO and technology stack of websites.",
+  "version": "2.0",
+  "description": "Analyze the SEO, technology stack, CDN, analytics, PageSpeed and security headers of any website.",
   "icons": {
     "128": "icons/seo_tech_analyzer_icon.png"
   },
@@ -12,7 +12,8 @@
   },
   "permissions": [
     "activeTab",
-    "scripting"
+    "scripting",
+    "storage"
   ],
   "background": {
     "service_worker": "js/background.js"

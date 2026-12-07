@@ -5,42 +5,34 @@ SEO & Tech Analyzer is a Chrome extension designed to provide a comprehensive an
 ## Features
 
 - **SEO Analysis**:
-  - Page Title and Meta Description
-  - Title and Meta Description Length
-  - Heading Tags (H1, H2, H3, H4, H5, H6)
-  - Images without Alt Text
-  - Internal and External Links
-  - Presence of Robots.txt and Sitemap.xml
-  - Word Count
-  - Canonical Tag
-  - Open Graph Tags
-  - JSON-LD
-  - OWL (Web Ontology Language)
+  - Overall SEO score (0–100)
+  - Title and meta description with a length score and the recommended range
+  - URL indexability: meta robots, `X-Robots-Tag`, HTTP status, robots.txt rules and canonical
+  - Canonical tag: self-referencing, canonicalized to another URL, or missing
+  - Open Graph tags, JSON-LD (with its schema types) and OWL / RDF markup
+  - robots.txt and sitemap (read from robots.txt, `/sitemap.xml`, `/sitemap_index.xml`, `/wp-sitemap.xml`); click to open them
+  - Images without alt text, H1–H6 counts, internal and external links, word count
+  - Actionable recommendations
 
-- **Technology Detection**:
+- **Technology Detection** (with version when available):
   - CMS: WordPress, PrestaShop, Adobe Experience Manager, Drupal, Joomla
-  - Front-end Technologies: Angular, React, Vue.js, Next.js, Astro, jQuery
+  - Front-end: Angular, React, Vue.js, Next.js, Astro, jQuery
+  - JavaScript libraries: Lodash, D3.js, Chart.js, Three.js, Moment.js
+  - CSS frameworks: Bootstrap, Foundation, Bulma, Tailwind CSS
 
-- **CDN Detection**:
-  - Cloudflare
-  - Akamai
-  - Amazon CloudFront
-  - Fastly
-  - StackPath
-  - unpkg
-  - jsDelivr
-  - Other/Custom domains
+- **CDN Detection**, from the page's response headers (who serves the page) and from the hosts of its assets:
+  - Cloudflare, Akamai, Amazon CloudFront, Fastly, StackPath, unpkg, jsDelivr, other/custom CDN domains
 
-- **Analytics Detection**:
-  - Google Analytics
-  - Google Tag Manager
-  - Matomo
-  - Matomo Cloud
-  - Adobe Tag Manager
+- **Analytics Detection**, showing the tracking IDs found:
+  - Google Analytics, Google Tag Manager, Matomo (and Matomo Cloud), Adobe Tag Manager
+
+- **PageSpeed**: mobile and desktop Lighthouse performance scores with LCP, CLS, TBT and FCP, from Google PageSpeed Insights
 
 - **Security Detection**:
   - HTTPS
-  - Security Headers (e.g., Content-Security-Policy, X-Frame-Options, X-XSS-Protection, etc.)
+  - Content-Security-Policy, Permissions-Policy (Feature-Policy), Referrer-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, X-XSS-Protection
+
+Hover any row for details, and use **Re-Test!** to run the analysis again.
 
 ## Installation
 
@@ -56,10 +48,24 @@ SEO & Tech Analyzer is a Chrome extension designed to provide a comprehensive an
 2. Click on the SEO & Tech Analyzer extension icon in the Chrome toolbar.
 3. The extension will display various tabs with detailed information about the web page's SEO metrics, technologies used, CDN providers, analytics tools, and security measures.
 
+### PageSpeed API key
+
+PageSpeed scores come from the [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started). Without a key, requests share a small Google quota that is often used up. If that happens, the Analytics tab asks for a free API key ([get one here](https://developers.google.com/speed/docs/insights/v5/get-started#APIKey)); it is stored locally in the extension.
+
 ## Permissions Justification
 
 - `activeTab`: This permission is required to access the currently active tab and analyze the web page content.
 - `scripting`: This permission is necessary to execute scripts on the active tab to gather SEO and technology data.
+- `storage`: Remembers the last open tab, the optional PageSpeed API key and cached PageSpeed results (one hour).
+
+## Privacy
+
+The analysis runs locally in your browser. The only external request is the PageSpeed Insights call, which sends the URL of the analyzed page to Google, and it only happens when you open the Analytics tab.
+
+## Credits
+
+- Brand logos from [Simple Icons](https://simpleicons.org) (CC0 1.0). Logos are trademarks of their respective owners.
+- [Inter](https://github.com/rsms/inter) typeface, SIL Open Font License 1.1 (see `fonts/LICENSE-Inter.txt`).
 
 ## Contributing
 

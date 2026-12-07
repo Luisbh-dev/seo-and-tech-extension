@@ -1,229 +1,293 @@
-document.addEventListener('DOMContentLoaded', () => {
-	document.getElementById('openSEO').addEventListener('click', (event) => openTab(event, 'SEO'));
-	document.getElementById('openTech').addEventListener('click', (event) => openTab(event, 'Tech'));
-	document.getElementById('openCDN').addEventListener('click', (event) => openTab(event, 'CDN'));
-	document.getElementById('openAnalytics').addEventListener('click', (event) => openTab(event, 'Analytics'));
-	document.getElementById('openSecurity').addEventListener('click', (event) => openTab(event, 'Security'));
-	document.getElementById('openSEO').click();
-  
-	chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
-	  const tabId = tabs[0].id;
-	  showLoading();
-  
-	  chrome.scripting.executeScript(
-		{
-		  target: { tabId: tabId },
-		  function: extractSEOData
-		},
-		async (results) => {
-		  if (results && results[0] && results[0].result) {
-			const seoData = results[0].result;
-  
-			seoData.robotsTxt = await checkFileExistence(tabs[0].url, '/robots.txt');
-			seoData.sitemapXml = await checkFileExistence(tabs[0].url, '/sitemap.xml');
-			seoData.owl = await checkOWL();
-  
-			const seoRecommendations = generateSEORecommendations(seoData);
-			const seoScore = calculateSEOScore(seoData);
-  
-			const resultContainer = document.getElementById('seoResults');
-			resultContainer.innerHTML = '';
-			resultContainer.innerHTML += `<div class="result-item"><strong>Page Title:</strong> ${seoData.title}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>Meta Description:</strong> ${seoData.metaDescription}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>Title Length:</strong> ${seoData.titleLength}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>Meta Description Length:</strong> ${seoData.metaDescriptionLength}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>H1 Tags:</strong> ${seoData.h1}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>H2 Tags:</strong> ${seoData.h2}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>H3 Tags:</strong> ${seoData.h3}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>H4 Tags:</strong> ${seoData.h4}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>H5 Tags:</strong> ${seoData.h5}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>H6 Tags:</strong> ${seoData.h6}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>Images without Alt:</strong> ${seoData.imagesWithoutAlt}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>Internal Links:</strong> ${seoData.internalLinks}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>External Links:</strong> ${seoData.externalLinks}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>Robots.txt:</strong> ${getIcon(seoData.robotsTxt)}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>Sitemap.xml:</strong> ${getIcon(seoData.sitemapXml)}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>Word Count:</strong> ${seoData.wordCount}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>Canonical Tag:</strong> ${getIcon(seoData.canonical)}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>Open Graph Tags:</strong> ${getIcon(seoData.openGraph)}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>JSON-LD:</strong> ${getIcon(seoData.jsonLd)}</div>`;
-			resultContainer.innerHTML += `<div class="result-item"><strong>OWL (Web Ontology Language):</strong> ${getIcon(seoData.owl)}</div>`;
-  
-			const recommendationContainer = document.getElementById('seoRecommendations');
-			recommendationContainer.innerHTML = '<h2>SEO Recommendations</h2>';
-			seoRecommendations.forEach(rec => {
-			  recommendationContainer.innerHTML += `<div class="recommendation-item">${rec}</div>`;
-			});
-  
-			const seoScoreContainer = document.getElementById('seoScore');
-			seoScoreContainer.innerHTML = '<h2>SEO Score</h2>' + createProgressBar(seoScore);
-		  }
-		  hideLoading();
-		}
-	  );
-  
-	  chrome.scripting.executeScript(
-		{
-		  target: { tabId: tabId },
-		  function: detectTechnologies
-		},
-		(results) => {
-		  if (results && results[0] && results[0].result) {
-			const techData = results[0].result;
-			const resultContainer = document.getElementById('techResults');
-			resultContainer.innerHTML = '';
-  
-			// CMS
-			resultContainer.innerHTML += '<h3>Content Management Systems (CMS)</h3>';
-			const cmsOrder = ["WordPress", "PrestaShop", "Adobe Experience Manager", "Drupal", "Joomla"];
-			cmsOrder.forEach(tech => {
-			  if (techData.hasOwnProperty(tech)) {
-				const div = document.createElement('div');
-				div.className = 'result-item';
-				div.innerHTML = `<strong>${tech}:</strong> ${getIcon(techData[tech])}`;
-				resultContainer.appendChild(div);
-			  }
-			});
-  
-			// Front-end Technologies
-			resultContainer.innerHTML += '<h3>Front-end Technologies</h3>';
-			const frontEndOrder = ["Angular", "React", "Vue.js", "Next.js", "Astro", "jQuery"];
-			frontEndOrder.forEach(tech => {
-			  if (techData.hasOwnProperty(tech)) {
-				const div = document.createElement('div');
-				div.className = 'result-item';
-				div.innerHTML = `<strong>${tech}:</strong> ${getIcon(techData[tech])}`;
-				resultContainer.appendChild(div);
-			  }
-			});
-  
-			// CSS Frameworks
-			resultContainer.innerHTML += '<h3>CSS Frameworks</h3>';
-			const cssFrameworks = ["Bootstrap", "Foundation", "Bulma", "Tailwind CSS"];
-			cssFrameworks.forEach(tech => {
-			  if (techData.hasOwnProperty(tech)) {
-				const div = document.createElement('div');
-				div.className = 'result-item';
-				div.innerHTML = `<strong>${tech}:</strong> ${getIcon(techData[tech])}`;
-				resultContainer.appendChild(div);
-			  }
-			});
-  
-			// JavaScript Libraries
-			resultContainer.innerHTML += '<h3>JavaScript Libraries</h3>';
-			const jsLibraries = ["Lodash", "D3.js", "Chart.js", "Three.js", "Moment.js"];
-			jsLibraries.forEach(tech => {
-			  if (techData.hasOwnProperty(tech)) {
-				const div = document.createElement('div');
-				div.className = 'result-item';
-				div.innerHTML = `<strong>${tech}:</strong> ${getIcon(techData[tech])}`;
-				resultContainer.appendChild(div);
-			  }
-			});
-		  }
-		  hideLoading();
-		}
-	  );
-  
-	  chrome.scripting.executeScript(
-		{
-		  target: { tabId: tabId },
-		  function: detectCDNs
-		},
-		(results) => {
-		  if (results && results[0] && results[0].result) {
-			const cdnData = results[0].result;
-			const resultContainer = document.getElementById('cdnResults');
-			resultContainer.innerHTML = '';
-  
-			const cdnOrder = ["Cloudflare", "Akamai", "Amazon CloudFront", "Fastly", "StackPath", "unpkg", "jsDelivr", "Other/Custom domain"];
-			cdnOrder.forEach(cdn => {
-			  if (cdnData.hasOwnProperty(cdn)) {
-				const div = document.createElement('div');
-				div.className = 'result-item';
-				div.innerHTML = `<strong>${cdn}:</strong> ${getIcon(cdnData[cdn])}`;
-				resultContainer.appendChild(div);
-			  }
-			});
-		  }
-		  hideLoading();
-		}
-	  );
-  
-	  chrome.scripting.executeScript(
-		{
-		  target: { tabId: tabId },
-		  function: detectAnalytics
-		},
-		(results) => {
-		  if (results && results[0] && results[0].result) {
-			const analyticsData = results[0].result;
-			const resultContainer = document.getElementById('analyticsResults');
-			resultContainer.innerHTML = '';
-  
-			const analyticsOrder = ["Google Analytics", "Google Tag Manager", "Matomo", "Matomo Cloud", "Adobe Tag Manager"];
-			analyticsOrder.forEach(analytics => {
-			  if (analyticsData.hasOwnProperty(analytics)) {
-				const div = document.createElement('div');
-				div.className = 'result-item';
-				div.innerHTML = `<strong>${analytics}:</strong> ${getIcon(analyticsData[analytics])}`;
-				resultContainer.appendChild(div);
-			  }
-			});
-		  }
-		  hideLoading();
-		}
-	  );
-  
-	  chrome.scripting.executeScript(
-		{
-		  target: { tabId: tabId },
-		  function: detectSecurity
-		},
-		(results) => {
-		  if (results && results[0] && results[0].result) {
-			const securityData = results[0].result;
-			const resultContainer = document.getElementById('securityResults');
-			resultContainer.innerHTML = '';
-  
-			resultContainer.innerHTML += `<div class="result-item"><strong>HTTPS:</strong> ${getIcon(securityData.https)}</div>`;
-  
-			for (const header in securityData.securityHeaders) {
-			  resultContainer.innerHTML += `<div class="result-item"><strong>${header}:</strong> ${getIcon(securityData.securityHeaders[header])}</div>`;
-			}
-		  }
-		  hideLoading();
-		}
-	  );
-	});
+// Popup controller: runs the collectors in the active tab and renders each panel.
+
+const TABS = ['seo', 'tech', 'cdn', 'analytics', 'security'];
+
+const state = {
+  tab: null,
+  url: '',
+  activeTab: 'seo',
+  runId: 0,
+  running: false,
+  analytics: null, // null while loading, an Error on failure, or the analysis result
+  psi: { mobile: null, desktop: null },
+  psiStarted: false,
+  psiForce: false,
+  psiHasKey: false,
+};
+
+document.addEventListener('DOMContentLoaded', init);
+
+async function init() {
+  document.querySelectorAll('[data-icon]').forEach((el) => { el.innerHTML = ICONS[el.dataset.icon] || ''; });
+
+  const tabs = document.querySelector('.tabs');
+  tabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tab]');
+    if (btn) selectTab(btn.dataset.tab);
   });
-  
-  function showLoading() {
-	document.getElementById('loading').style.display = 'flex';
+  tabs.addEventListener('keydown', onTabKeydown);
+  document.addEventListener('click', onAction);
+  document.addEventListener('submit', onSubmit);
+  document.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-open]')) {
+      e.preventDefault();
+      openUrl(e.target.dataset.open);
+    }
+  });
+  const scroller = document.querySelector('.app');
+  scroller.addEventListener('scroll', () => {
+    tabs.classList.toggle('stuck', scroller.scrollTop > document.querySelector('.app-header').offsetHeight);
+  }, { passive: true });
+  setupTooltip();
+
+  const { lastTab } = await chrome.storage.local.get('lastTab');
+  selectTab(TABS.includes(lastTab) ? lastTab : 'seo', { persist: false });
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  state.tab = tab || null;
+  runAnalysis();
+}
+
+// ---------- Analysis ----------
+
+function exec(func, world) {
+  return chrome.scripting
+    .executeScript({ target: { tabId: state.tab.id }, func, world })
+    .then((results) => {
+      const result = results?.[0]?.result;
+      if (result == null) throw new Error('The page did not return any data.');
+      return result;
+    });
+}
+
+const isBlockedError = (err) => /cannot be scripted|cannot access|chrome:\/\/|extensions gallery|webstore/i.test(err?.message || '');
+
+async function runAnalysis({ force = false } = {}) {
+  const runId = ++state.runId;
+  state.url = state.tab?.url || '';
+  state.analytics = null;
+  state.psi = { mobile: null, desktop: null };
+  state.psiStarted = false;
+  state.psiForce = force;
+  setRunning(true);
+
+  if (!state.tab || !/^https?:\/\//i.test(state.url)) {
+    TABS.forEach((t) => setPanel(t, renderUnsupported(state.url)));
+    setRunning(false);
+    return;
   }
-  
-  function hideLoading() {
-	document.getElementById('loading').style.display = 'none';
+
+  TABS.forEach((t) => setPanel(t, renderLoading()));
+  const current = () => runId === state.runId;
+
+  const pageP = exec(collectPageData, 'ISOLATED');
+  const netP = exec(collectNetworkData, 'ISOLATED');
+  const techP = exec(collectTechData, 'MAIN');
+
+  const techDone = techP.then(
+    (techData) => {
+      if (!current()) return;
+      renderSafely('tech', () => renderTech(analyzeTechnologies(techData)));
+      try {
+        state.analytics = analyzeAnalytics(techData);
+      } catch (err) {
+        state.analytics = err;
+      }
+      renderAnalyticsPanel();
+    },
+    (err) => {
+      if (!current()) return;
+      if (isBlockedError(err)) return; // handled below with the other panels
+      setPanel('tech', renderError(err));
+      state.analytics = err instanceof Error ? err : new Error(String(err));
+      renderAnalyticsPanel();
+    },
+  );
+
+  const [pageR, netR] = await Promise.allSettled([pageP, netP]);
+  if (!current()) return;
+
+  if (pageR.status === 'rejected') {
+    const err = pageR.reason;
+    if (isBlockedError(err)) {
+      TABS.forEach((t) => setPanel(t, renderUnsupported(state.url)));
+    } else {
+      ['seo', 'cdn', 'security'].forEach((t) => setPanel(t, renderError(err)));
+    }
+  } else {
+    const page = pageR.value;
+    const net = netR.status === 'fulfilled' ? netR.value : null;
+    renderSafely('seo', () => renderSEO(analyzeSEO(page, net)));
+    renderSafely('cdn', () => renderCDN(analyzeCDN(page, net), state.url));
+    renderSafely('security', () => renderSecurity(analyzeSecurity(page, net), state.url));
   }
-  
-  function openTab(evt, tabName) {
-	const tabcontent = document.getElementsByClassName('tabcontent');
-	for (let i = 0; i < tabcontent.length; i++) {
-	  tabcontent[i].classList.remove('active');
-	}
-	const tablinks = document.getElementsByClassName('tablinks');
-	for (let i = 0; i < tablinks.length; i++) {
-	  tablinks[i].classList.remove('active');
-	}
-	document.getElementById(tabName).classList.add('active');
-	evt.currentTarget.classList.add('active');
+
+  await techDone;
+  if (current()) setRunning(false);
+}
+
+function renderSafely(panel, build) {
+  try {
+    setPanel(panel, build());
+  } catch (err) {
+    console.error(err);
+    setPanel(panel, renderError(err));
   }
-  
-  function getIcon(value) {
-	if (value) {
-	  return '<span class="tick">&#10003;</span>';  // HTML entity for tick
-	} else {
-	  return '<span class="cross">&#10007;</span>';  // HTML entity for cross
-	}
+}
+
+function renderAnalyticsPanel() {
+  if (!/^https?:\/\//i.test(state.url)) return;
+  renderSafely('analytics', () => renderAnalytics(state.analytics, state.url, state.psi, state.psiHasKey));
+  maybeRunPageSpeed();
+}
+
+// ---------- PageSpeed ----------
+
+async function maybeRunPageSpeed() {
+  if (state.activeTab !== 'analytics' || state.psiStarted || !state.url) return;
+  if (!document.querySelector('#panel-analytics [data-psi]')) return;
+  state.psiStarted = true;
+
+  if (!isPublicUrl(state.url)) {
+    const error = 'PageSpeed Insights can’t reach local or private addresses';
+    state.psi = { mobile: { error }, desktop: { error } };
+    updatePsiRows();
+    return;
   }
-  
+
+  const runId = state.runId;
+  state.psi = { mobile: { loading: true }, desktop: { loading: true } };
+  updatePsiRows();
+  state.psiHasKey = !!(await getPageSpeedKey());
+  for (const strategy of ['mobile', 'desktop']) {
+    getPageSpeed(state.url, strategy, { force: state.psiForce })
+      .then((data) => ({ data }))
+      .catch((err) => ({ error: err?.message || String(err), code: err?.code }))
+      .then((entry) => {
+        if (runId !== state.runId) return;
+        state.psi[strategy] = entry;
+        updatePsiRows(strategy);
+      });
+  }
+}
+
+function updatePsiRows(only) {
+  for (const strategy of only ? [only] : ['mobile', 'desktop']) {
+    const row = document.querySelector(`#panel-analytics [data-psi="${strategy}"]`);
+    if (row) row.outerHTML = psiRow(strategy, state.psi[strategy], state.url);
+  }
+  // Show or hide the API key form without wiping what the user is typing.
+  const box = document.querySelector('#panel-analytics [data-psi-key]');
+  if (box && psiNeedsKey(state.psi) !== !!box.querySelector('form')) {
+    box.innerHTML = psiKeyForm(state.psi, state.psiHasKey);
+  }
+}
+
+async function onSubmit(e) {
+  const form = e.target.closest('[data-form="psi-key"]');
+  if (!form) return;
+  e.preventDefault();
+  const key = form.elements.key.value.trim();
+  if (!key) return;
+  await setPageSpeedKey(key);
+  state.psiStarted = false;
+  state.psiForce = true;
+  state.psi = { mobile: null, desktop: null };
+  renderAnalyticsPanel();
+}
+
+// ---------- UI plumbing ----------
+
+function setPanel(name, html) {
+  document.getElementById(`panel-${name}`).innerHTML = html;
+  syncRetestButtons();
+}
+
+function setRunning(running) {
+  state.running = running;
+  syncRetestButtons();
+}
+
+function syncRetestButtons() {
+  document.querySelectorAll('[data-action="retest"]').forEach((btn) => {
+    btn.disabled = state.running;
+    btn.textContent = state.running ? 'Testing…' : 'Re-Test!';
+  });
+}
+
+function selectTab(name, { persist = true } = {}) {
+  state.activeTab = name;
+  document.querySelectorAll('[data-tab]').forEach((btn) => {
+    const on = btn.dataset.tab === name;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-selected', String(on));
+    btn.tabIndex = on ? 0 : -1;
+  });
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${name}`));
+
+  const scroller = document.querySelector('.app');
+  const headerHeight = document.querySelector('.app-header').offsetHeight;
+  if (scroller.scrollTop > headerHeight) scroller.scrollTop = headerHeight;
+
+  if (persist) chrome.storage.local.set({ lastTab: name });
+  if (name === 'analytics') maybeRunPageSpeed();
+}
+
+function onTabKeydown(e) {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  e.preventDefault();
+  const i = TABS.indexOf(state.activeTab);
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1
+    : (i + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
+  selectTab(TABS[next]);
+  document.querySelector(`[data-tab="${TABS[next]}"]`).focus();
+}
+
+function onAction(e) {
+  if (e.target.closest('[data-action="retest"]')) {
+    if (!state.running) runAnalysis({ force: true });
+    return;
+  }
+  const link = e.target.closest('[data-open]');
+  if (link) openUrl(link.dataset.open);
+}
+
+function openUrl(url) {
+  if (/^https?:\/\//i.test(url || '')) chrome.tabs.create({ url });
+}
+
+function setupTooltip() {
+  const tip = document.getElementById('tooltip');
+  let current = null;
+
+  const hide = () => {
+    current = null;
+    tip.hidden = true;
+  };
+  const show = (el) => {
+    current = el;
+    tip.textContent = el.dataset.tip;
+    tip.hidden = false;
+    const r = el.getBoundingClientRect();
+    const t = tip.getBoundingClientRect();
+    const viewW = Math.min(window.innerWidth, document.body.clientWidth);
+    const viewH = Math.min(window.innerHeight, document.body.clientHeight || window.innerHeight);
+    let top = r.bottom + 8;
+    if (top + t.height > viewH - 8) top = Math.max(8, r.top - t.height - 8);
+    const left = Math.max(8, Math.min(r.left + r.width / 2 - t.width / 2, viewW - t.width - 8));
+    tip.style.top = `${top}px`;
+    tip.style.left = `${left}px`;
+  };
+
+  document.addEventListener('mouseover', (e) => {
+    const el = e.target.closest('[data-tip]');
+    if (el && el !== current) show(el);
+    else if (!el && current) hide();
+  });
+  document.addEventListener('focusin', (e) => {
+    const el = e.target.closest('[data-tip]');
+    if (el) show(el); else hide();
+  });
+  document.addEventListener('mouseleave', hide);
+  document.querySelector('.app').addEventListener('scroll', hide, { passive: true });
+}
