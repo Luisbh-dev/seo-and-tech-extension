@@ -26,8 +26,8 @@ const SECURITY_HEADERS = [
     help: 'Protects against clickjacking. CSP frame-ancestors is the modern equivalent.',
   },
   {
-    label: 'X XSS Protection', headers: ['x-xss-protection'],
-    help: 'Legacy XSS filter header; modern browsers ignore it in favour of CSP.',
+    label: 'X XSS Protection', headers: ['x-xss-protection'], legacy: true,
+    help: 'Legacy XSS filter header; modern browsers ignore it in favour of CSP, so it isn’t needed.',
   },
 ];
 
@@ -47,7 +47,7 @@ function analyzeSecurity(page, net) {
     }
     const reportOnly = !value && def.headers[0] === 'content-security-policy' && headers?.['content-security-policy-report-only'];
     const note = reportOnly ? 'Only a Content-Security-Policy-Report-Only header was found: violations are reported, not blocked.' : null;
-    return { label: def.label, help: def.help, present: !!value, value, source, note };
+    return { label: def.label, help: def.help, legacy: !!def.legacy, present: !!value, value, source, note };
   });
 
   return {

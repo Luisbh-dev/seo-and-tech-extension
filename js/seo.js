@@ -34,42 +34,76 @@ function canonicalStatus(page) {
   return { status: normalizeUrl(page.canonical) === normalizeUrl(page.url) ? 'self' : 'other', href: page.canonical };
 }
 
-/** Does robots.txt disallow `path` for Googlebot (or `*`)? Longest match wins, Allow wins ties. */
-function robotsBlocks(text, path) {
+/**
+ * Splits robots.txt into user-agent groups. Besides Allow/Disallow it keeps the AI usage
+ * lines: Cloudflare's `Content-Signal` and the IETF AIPREF `Content-Usage` (with its
+ * optional path). Lines before the first User-agent go to `global`.
+ */
+function parseRobots(text) {
   const groups = [];
+  const global = { signals: [], usage: [] };
   let current = null;
   let lastWasAgent = false;
-  for (const raw of text.split(/\r?\n/)) {
+  for (const raw of (text || '').split(/\r?\n/)) {
     const lineText = raw.replace(/#.*/, '').trim();
     const m = lineText.match(/^([a-z-]+)\s*:\s*(.*)$/i);
     if (!m) continue;
     const field = m[1].toLowerCase();
     const value = m[2].trim();
     if (field === 'user-agent') {
-      if (!current || !lastWasAgent) { current = { agents: [], rules: [] }; groups.push(current); }
+      if (!current || !lastWasAgent) { current = { agents: [], rules: [], signals: [], usage: [] }; groups.push(current); }
       current.agents.push(value.toLowerCase());
       lastWasAgent = true;
-    } else {
-      lastWasAgent = false;
-      if (current && (field === 'allow' || field === 'disallow') && value) {
-        current.rules.push({ allow: field === 'allow', path: value });
-      }
+      continue;
+    }
+    lastWasAgent = false;
+    const target = current || global;
+    if ((field === 'allow' || field === 'disallow') && value && current) {
+      current.rules.push({ allow: field === 'allow', path: value });
+    } else if (field === 'content-signal' && value) {
+      target.signals.push(value);
+    } else if (field === 'content-usage' && value) {
+      const pm = value.match(/^(\/\S*)\s+(.*)$/);
+      target.usage.push(pm ? { path: pm[1], prefs: pm[2] } : { path: '', prefs: value });
     }
   }
-  const specific = groups.filter((g) => g.agents.includes('googlebot'));
-  const rules = (specific.length ? specific : groups.filter((g) => g.agents.includes('*'))).flatMap((g) => g.rules);
+  return { groups, global };
+}
 
-  const matches = (pattern) => {
-    const anchored = pattern.endsWith('$');
-    const body = (anchored ? pattern.slice(0, -1) : pattern).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-    try { return new RegExp(`^${body}${anchored ? '$' : ''}`).test(path); } catch { return false; }
-  };
+/** Does `path` match a robots.txt path pattern (`*` and `$` supported)? */
+function robotsPathMatches(pattern, path) {
+  const anchored = pattern.endsWith('$');
+  const body = (anchored ? pattern.slice(0, -1) : pattern).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+  try { return new RegExp(`^${body}${anchored ? '$' : ''}`).test(path); } catch { return false; }
+}
+
+/** The groups that apply to a crawler: the ones naming it, else the `*` groups (RFC 9309). */
+function robotsGroupsFor(robots, agent) {
+  const name = agent.toLowerCase();
+  const specific = robots.groups.filter((g) => g.agents.includes(name));
+  if (specific.length) return { groups: specific, matched: agent };
+  const any = robots.groups.filter((g) => g.agents.includes('*'));
+  return { groups: any, matched: any.length ? '*' : null };
+}
+
+/** Is `path` disallowed for `agent`? Longest match wins, Allow wins ties. */
+function robotsVerdict(robots, path, agent) {
+  const { groups, matched } = robotsGroupsFor(robots, agent);
   let best = null;
-  for (const r of rules) {
-    if (!matches(r.path)) continue;
+  for (const r of groups.flatMap((g) => g.rules)) {
+    if (!robotsPathMatches(r.path, path)) continue;
     if (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow)) best = r;
   }
-  return best ? !best.allow : false;
+  return {
+    blocked: !!best && !best.allow,
+    rule: best ? `${best.allow ? 'Allow' : 'Disallow'}: ${best.path}` : null,
+    matched,
+  };
+}
+
+/** Does robots.txt disallow `path` for Googlebot (or `*`)? */
+function robotsBlocks(text, path) {
+  return robotsVerdict(parseRobots(text), path, 'googlebot').blocked;
 }
 
 function checkIndexability(page, net, canonical) {
@@ -111,7 +145,9 @@ function analyzeSEO(page, net) {
   const result = {
     url: page.url, title, meta, canonical, indexability, robots, sitemap, openGraph, jsonLd,
     owl: page.owl, headings: page.headings, images: page.images, links: page.links,
-    wordCount: page.wordCount, lang: page.lang, viewport: page.viewport, twitterCard: page.twitterCard,
+    wordCount: page.wordCount, lang: page.lang, viewport: page.viewport,
+    twitterCard: { present: !!page.twitterCard, type: page.twitterCardType || null },
+    hreflang: Array.isArray(page.hreflang) ? page.hreflang : [],
   };
   result.score = calculateSEOScore(result);
   result.recommendations = generateSEORecommendations(result);

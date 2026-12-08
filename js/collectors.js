@@ -94,6 +94,9 @@ function collectPageData() {
       tags: ogTags.map((m) => m.getAttribute('property')).slice(0, 30),
     },
     twitterCard: !!q('meta[name^="twitter:" i]'),
+    twitterCardType: metaName('twitter:card'),
+    hreflang: qa('link[rel~="alternate" i][hreflang]')
+      .map((l) => (l.getAttribute('hreflang') || '').trim()).filter(Boolean).slice(0, 60),
     jsonLd: { count: jsonLdScripts.length, types: [...jsonLdTypes].slice(0, 20) },
     owl,
     hosts,
@@ -254,6 +257,36 @@ function collectTechData() {
       anyUrl(assets, /\/media\/(system|jui|templates)\/(js|css)\/|\/templates\/[^/]+\/(css|js)\/template/i),
     (generator.match(/Joomla!?\s*([\d.]+)/i) || [])[1]);
 
+  const sl = scripts.concat(links);
+  set('Shopify',
+    (typeof w.Shopify === 'object' && w.Shopify !== null) || !!q('meta[name^="shopify-" i]') || anyUrl(sl, /cdn\.shopify\.com\/|\/cdn\/shop\//),
+    null);
+
+  set('Wix',
+    /Wix\.com/i.test(generator) || anyUrl(sl, /static\.parastorage\.com\//) || !!w.wixBiSession,
+    null);
+
+  const sqCtx = safe(() => w.Static?.SQUARESPACE_CONTEXT);
+  set('Squarespace',
+    !!sqCtx || /Squarespace/i.test(generator) || anyUrl(sl, /static1\.squarespace\.com\/|\.squarespace-cdn\.com\//),
+    safe(() => sqCtx?.templateVersion));
+
+  set('Webflow',
+    !!q('html[data-wf-site]') || (typeof w.Webflow === 'object' && w.Webflow !== null) || /Webflow/i.test(generator) ||
+      anyUrl(sl, /cdn\.prod\.website-files\.com\/|assets\.website-files\.com\/|uploads-ssl\.webflow\.com\//),
+    null);
+
+  set('Magento',
+    !!q('script[type="text/x-magento-init"]') || anyUrl(assets, /\/static\/version\d+\/frontend\//) ||
+      /['"]Magento_[A-Za-z]+\/(js|template)\//.test(inline),
+    null);
+
+  set('Ghost',
+    /\bGhost\s*\d/i.test(generator) || !!q('script[data-ghost]') ||
+      anyUrl(scripts, /\/ghost\/(portal|sodo-search|comments-ui|announcement-bar|signup-form)\//) ||
+      (anyUrl(assets, /\/content\/images\//) && !!q('link[rel="alternate"][type="application/rss+xml"][href$="/rss/"]')),
+    (generator.match(/\bGhost\s*([\d.]+)/i) || [])[1]);
+
   // --- Front-end ---
   const ngVersion = q('[ng-version]')?.getAttribute('ng-version');
   const angularJs = safe(() => w.angular?.version?.full);
@@ -277,6 +310,15 @@ function collectTechData() {
 
   set('Astro', !!q('astro-island, astro-slot') || astroAttr || /Astro/i.test(generator) || anyUrl(scripts, /\/_astro\//),
     (generator.match(/Astro\s*v?([\d.]+)/i) || [])[1]);
+
+  set('Nuxt', !!(w.__NUXT__ || w.$nuxt || q('#__nuxt')) || anyUrl(scripts, /\/_nuxt\//), null);
+
+  const svelteVer = safe(() => [...w.__svelte.v][0]);
+  const svelteKit = Object.keys(w).some((k) => k.startsWith('__sveltekit')) || anyUrl(assets, /\/_app\/immutable\//) || /__sveltekit_/.test(inline);
+  const svelteScoped = nodes.some((el) => /(^|\s)svelte-[a-z0-9]{4,12}(\s|$)/.test(el.getAttribute('class') || ''));
+  set('Svelte', svelteKit || svelteScoped || !!w.__svelte, svelteVer || (svelteKit ? 'SvelteKit' : null));
+
+  set('Gatsby', !!q('#___gatsby') || !!w.___gatsby || /Gatsby/i.test(generator), (generator.match(/Gatsby\s*v?([\d.]+)/i) || [])[1]);
 
   const jq = safe(() => w.jQuery?.fn?.jquery) || safe(() => w.$?.fn?.jquery);
   set('jQuery', !!jq || anyUrl(scripts, /jquery[.-]?(\d[\d.]*)?(\.min)?\.js/i),
@@ -352,6 +394,41 @@ function collectTechData() {
   analytics['Adobe Tag Manager'] = {
     detected: !!satellite || anyUrl(scripts, /assets\.adobedtm\.com|\/launch-[a-z0-9]+(\.min)?\.js|satelliteLib-/i),
     ids: [safe(() => satellite?.property?.name)].filter(Boolean),
+  };
+
+  // Meta Pixel
+  const fbIds = new Set();
+  for (const m of inline.matchAll(/fbq\(\s*['"]init['"]\s*,\s*['"]?(\d{6,20})/g)) fbIds.add(m[1]);
+  for (const u of assets) { const m = u.match(/facebook\.com\/tr\/?\?[^#]*\bid=(\d{6,20})/i); if (m) fbIds.add(m[1]); }
+  for (const n of qa('noscript').slice(0, 40)) { const m = (n.textContent || '').match(/facebook\.com\/tr\/?\?[^"'\s]*\bid=(\d{6,20})/i); if (m) fbIds.add(m[1]); }
+  (safe(() => w.fbq.getState().pixels) || []).forEach((p) => { if (p && p.id) fbIds.add(String(p.id)); });
+  analytics['Meta Pixel'] = {
+    detected: typeof w.fbq === 'function' || anyUrl(scripts, /connect\.facebook\.net\/[^/]+\/fbevents\.js/i) || fbIds.size > 0,
+    ids: [...fbIds].slice(0, 4),
+  };
+
+  // Microsoft Clarity
+  const clarityId = verFromUrls(scripts, /clarity\.ms\/tag\/([a-z0-9]{6,14})/i) ||
+    (inline.match(/['"]clarity['"]\s*,\s*['"]script['"]\s*,\s*['"]([a-z0-9]{6,14})['"]/i) || [])[1] || null;
+  analytics['Microsoft Clarity'] = {
+    detected: typeof w.clarity === 'function' || anyUrl(scripts, /clarity\.ms\/tag\//i),
+    ids: clarityId ? [clarityId] : [],
+  };
+
+  // Hotjar
+  const hjId = safe(() => w._hjSettings.hjid) || verFromUrls(scripts, /static\.hotjar\.com\/c\/hotjar-(\d+)\.js/i) ||
+    (inline.match(/\bhjid\s*:\s*(\d+)/) || [])[1] || null;
+  analytics['Hotjar'] = {
+    detected: typeof w.hj === 'function' || !!w._hjSettings || anyUrl(scripts, /static\.hotjar\.com\/c\/hotjar-\d+\.js/i),
+    ids: hjId ? [String(hjId)] : [],
+  };
+
+  // Plausible
+  const plSrc = qa('script[src]').filter((s) => /^https?:\/\/plausible\.io\/js\/|\/plausible[^/]*\.js(\?|$)/i.test(s.src));
+  const plDomain = plSrc.map((s) => s.getAttribute('data-domain')).find(Boolean);
+  analytics['Plausible'] = {
+    detected: plSrc.length > 0 || typeof w.plausible === 'function',
+    ids: plDomain ? [String(plDomain).slice(0, 40)] : [],
   };
 
   return { tech, analytics };
