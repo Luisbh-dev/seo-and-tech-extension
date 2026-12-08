@@ -9,14 +9,24 @@ SEO & Tech Analyzer is a Chrome extension designed to provide a comprehensive an
   - Title and meta description with a length score and the recommended range
   - URL indexability: meta robots, `X-Robots-Tag`, HTTP status, robots.txt rules and canonical
   - Canonical tag: self-referencing, canonicalized to another URL, or missing
-  - Open Graph tags, JSON-LD (with its schema types) and OWL / RDF markup
+  - Open Graph tags, Twitter Card, JSON-LD (with its schema types) and OWL / RDF markup
+  - Hreflang alternate languages
   - robots.txt and sitemap (read from robots.txt, `/sitemap.xml`, `/sitemap_index.xml`, `/wp-sitemap.xml`); click to open them
   - Images without alt text, H1–H6 counts, internal and external links, word count
   - Actionable recommendations
 
+- **AI Readiness**:
+  - AI readiness score (0–100): can AI search engines and agents reach and read the page? Blocking training crawlers doesn't lower it
+  - Content without JavaScript: how much of the text is already in the HTML the server sends, as AI crawlers that don't run JavaScript see it
+  - `llms.txt` (checked against the llmstxt.org format) and `llms-full.txt`
+  - Markdown version (`Accept: text/markdown` or a `rel="alternate"` link), JSON-LD, indexability, and experimental agent endpoints (A2A agent card, NLWeb)
+  - AI crawlers allowed or blocked by robots.txt for the page: OpenAI, Anthropic, Google-Extended, Perplexity, Apple, Meta, Amazon, Mistral AI, DuckDuckGo, Common Crawl and ByteDance, grouped into search and training
+  - AI usage preferences for training, AI answers and search, from Content-Signal and Content-Usage (robots.txt and header), TDMRep and `noai`
+  - Recommendations
+
 - **Technology Detection** (with version when available):
-  - CMS: WordPress, PrestaShop, Adobe Experience Manager, Drupal, Joomla
-  - Front-end: Angular, React, Vue.js, Next.js, Astro, jQuery
+  - CMS: WordPress, PrestaShop, Adobe Experience Manager, Drupal, Joomla, Shopify, Wix, Squarespace, Webflow, Magento, Ghost
+  - Front-end: Angular, React, Vue.js, Next.js, Astro, Nuxt, Svelte, Gatsby, jQuery
   - JavaScript libraries: Lodash, D3.js, Chart.js, Three.js, Moment.js
   - CSS frameworks: Bootstrap, Foundation, Bulma, Tailwind CSS
 
@@ -25,7 +35,7 @@ SEO & Tech Analyzer is a Chrome extension designed to provide a comprehensive an
   - Other: custom CDN domains, plus Vercel, Netlify, Azure Front Door, Google Cloud, Bunny CDN, KeyCDN, Sucuri and Imperva from their headers
 
 - **Analytics Detection**, showing the tracking IDs found:
-  - Google Analytics, Google Tag Manager, Matomo (and Matomo Cloud), Adobe Tag Manager
+  - Google Analytics, Google Tag Manager, Matomo (and Matomo Cloud), Adobe Tag Manager, Meta Pixel, Microsoft Clarity, Hotjar, Plausible
 
 - **PageSpeed**: mobile and desktop Lighthouse performance scores with LCP, CLS, TBT and FCP, from Google PageSpeed Insights
 
@@ -71,7 +81,7 @@ PageSpeed scores come from the [PageSpeed Insights API](https://developers.googl
 
 ## Privacy
 
-The analysis runs locally in your browser. The only external request is the PageSpeed Insights call, which sends the URL of the analyzed page to Google, and it only happens when you open the Analytics tab.
+The analysis runs locally in your browser. Besides the page itself, it only requests files from the analyzed site (such as robots.txt, the sitemap and llms.txt). The only external request is the PageSpeed Insights call, which sends the URL of the analyzed page to Google, and it only happens when you open the Analytics tab.
 
 ## Credits
 

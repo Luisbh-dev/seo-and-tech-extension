@@ -1,6 +1,6 @@
 // Popup controller: runs the collectors in the active tab and renders each panel.
 
-const TABS = ['seo', 'tech', 'cdn', 'analytics', 'security'];
+const TABS = ['seo', 'ai', 'tech', 'cdn', 'analytics', 'security'];
 
 const state = {
   tab: null,
@@ -83,6 +83,8 @@ async function runAnalysis({ force = false } = {}) {
   const pageP = exec(collectPageData, 'ISOLATED');
   const netP = exec(collectNetworkData, 'ISOLATED');
   const techP = exec(collectTechData, 'MAIN');
+  const aiP = exec(collectAiData, 'ISOLATED');
+  aiP.catch(() => {}); // only awaited when the page data arrives
 
   const techDone = techP.then(
     (techData) => {
@@ -112,14 +114,20 @@ async function runAnalysis({ force = false } = {}) {
     if (isBlockedError(err)) {
       TABS.forEach((t) => setPanel(t, renderUnsupported(state.url)));
     } else {
-      ['seo', 'cdn', 'security'].forEach((t) => setPanel(t, renderError(err)));
+      ['seo', 'ai', 'cdn', 'security'].forEach((t) => setPanel(t, renderError(err)));
     }
   } else {
     const page = pageR.value;
     const net = netR.status === 'fulfilled' ? netR.value : null;
-    renderSafely('seo', () => renderSEO(analyzeSEO(page, net)));
+    let seo = null;
+    renderSafely('seo', () => renderSEO(seo = analyzeSEO(page, net)));
     renderSafely('cdn', () => renderCDN(analyzeCDN(page, net), state.url));
     renderSafely('security', () => renderSecurity(analyzeSecurity(page, net), state.url));
+
+    const aiR = await aiP.then((value) => ({ value }), (reason) => ({ reason }));
+    if (!current()) return;
+    if (aiR.reason) setPanel('ai', renderError(aiR.reason));
+    else renderSafely('ai', () => renderAI(analyzeAI(page, net, aiR.value, seo)));
   }
 
   await techDone;

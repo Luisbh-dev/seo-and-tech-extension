@@ -141,6 +141,8 @@ function renderSEO(r) {
     <div class="item"${tipAttr(ogHelp)}><span class="item-icon">${ICONS.openGraph}</span><span class="item-label">Open Graph</span>${statusIcon(r.openGraph.present)}</div>
     <div class="item"${tipAttr(ldHelp)}><span class="item-icon">${ICONS.jsonLd}</span><span class="item-label">JSON/LD</span>${statusIcon(r.jsonLd.present)}</div>
     <div class="item"${tipAttr('OWL / RDF ontology markup')}><span class="item-icon">${ICONS.owl}</span><span class="item-label">OWL</span>${statusIcon(r.owl)}</div>
+    <div class="item"${tipAttr(r.twitterCard.present ? `twitter:card = ${r.twitterCard.type || '(not set)'}\nX (Twitter) shows the page as a ${r.twitterCard.type || 'summary'} card.` : 'No twitter: meta tags. X falls back to the Open Graph tags.')}><span class="item-icon">${ICONS.socialCard}</span><span class="item-label">Twitter Card</span>${r.twitterCard.type ? `<span class="chip">${esc(r.twitterCard.type)}</span>` : ''}${statusIcon(r.twitterCard.present)}</div>
+    <div class="item"${tipAttr(r.hreflang.length ? `Alternate language versions:\n${r.hreflang.join(', ')}${r.hreflang.some((h) => /^x-default$/i.test(h)) ? '' : '\n\nNo x-default fallback'}` : 'No hreflang tags. Only needed when the page exists in other languages or regions.')}><span class="item-icon">${ICONS.globe}</span><span class="item-label">Hreflang</span><span class="item-value">${r.hreflang.length ? plural(r.hreflang.length, 'language') : 'None'}</span></div>
 
     <div class="split">
       <div class="split-cell"${r.robots.exists ? openAttrs(r.robots.url) : ''}${tipAttr(r.robots.exists ? `${r.robots.url}\nClick to open` : 'No robots.txt found')}>
@@ -169,9 +171,7 @@ function renderSEO(r) {
     <div class="item item-strong"><span class="item-icon">${ICONS.words}</span><span class="item-label">Word Count</span><span class="item-value">${r.wordCount.toLocaleString('en-US')}</span></div>
 
     <h2 class="section-title">Recommendations</h2>
-    ${r.recommendations.length
-      ? `<ul class="recs">${r.recommendations.map((t) => `<li>${ICONS.lightbulb}<span>${esc(t)}</span></li>`).join('')}</ul>`
-      : `<div class="recs-empty">${ICONS.check}<span>Great job, nothing to improve here.</span></div>`}
+    ${recsBlock(r.recommendations)}
   `;
 }
 
@@ -278,6 +278,149 @@ function renderAnalytics(result, url, psi, psiHasKey) {
     <div data-psi-key>${psiKeyForm(psi, psiHasKey)}</div>`;
 }
 
+// ---------- AI ----------
+
+const optionalIcon = (ok) => (ok ? ICONS.statusOk : ICONS.statusUnknown);
+
+function chip(status, text, help) {
+  const glyph = status === 'ok' ? ICONS.check : status === 'bad' ? ICONS.cross : '';
+  return `<span class="chip chip-${status}"${tipAttr(help)}${help ? ' tabindex="0"' : ''}>${glyph}${esc(text)}</span>`;
+}
+
+function recsBlock(recs, done = 'Great job, nothing to improve here.') {
+  return recs.length
+    ? `<ul class="recs">${recs.map((t) => `<li>${ICONS.lightbulb}<span>${esc(t)}</span></li>`).join('')}</ul>`
+    : `<div class="recs-empty">${ICONS.check}<span>${esc(done)}</span></div>`;
+}
+
+function botHelp(bot, robots) {
+  let verdict;
+  if (robots.state === 'missing') verdict = 'Allowed: the site has no robots.txt.';
+  else if (robots.state === 'unreachable') verdict = `Blocked: robots.txt answers ${robots.status}, which crawlers treat as “disallow everything”.`;
+  else if (robots.state === 'unknown') verdict = 'Unknown: the extension couldn’t read robots.txt.';
+  else if (bot.rule) verdict = `${bot.blocked ? 'Blocked' : 'Allowed'} for this page by “${bot.rule}”${bot.matched === '*' ? ' (rules for all crawlers)' : ''}.`;
+  else if (bot.matched) verdict = `Allowed: no ${bot.matched === '*' ? 'rule for all crawlers' : 'rule for it'} matches this page.`;
+  else verdict = 'Allowed: robots.txt has no rules for it.';
+  return `${bot.token} · ${AI_PURPOSES[bot.purpose]}\n${bot.about}\n\n${verdict}`;
+}
+
+function policyItem(label, pref, help) {
+  const value = pref.value === 'yes' ? chip('ok', 'Allowed') : pref.value === 'no' ? chip('warn', 'Not allowed') : chip('muted', 'Not stated');
+  const tip = pref.sources.length
+    ? `${help}\n\n${pref.sources.join('\n')}`
+    : `${help}\n\nThe site doesn’t say. Sites can state it with Content-Signal in robots.txt, the Content-Usage header (IETF draft), TDMRep or noai.`;
+  return `<div class="item"${tipAttr(tip)}><span class="item-icon">${ICONS.policy}</span><span class="item-label">${esc(label)}</span>${value}</div>`;
+}
+
+function renderAI(r) {
+  const status = scoreStatus(r.score);
+  const c = r.content;
+  const pct = c.known ? Math.round(c.ratio * 100) : null;
+  const contentBadge = !c.known
+    ? badge(c.counts ? 'bad' : 'warn', c.label, c.error, { helpIcon: false })
+    : badge(c.status, { good: 'Server-rendered', warn: 'Partly rendered', bad: 'Needs JavaScript' }[c.status],
+      `${c.rawWords.toLocaleString('en-US')} words in the HTML the server sends\n${c.renderedWords.toLocaleString('en-US')} words on the rendered page\nH1 in the HTML: ${c.rawH1 ? 'yes' : 'no'}${c.neededCookies ? '\nThe HTML only loads with cookies' : ''}\n\nMany AI crawlers read the HTML without running JavaScript.`,
+      { helpIcon: false });
+
+  const l = r.llms;
+  const llmsBadge = !l.exists
+    ? badge('bad', 'Missing', 'No llms.txt found at the site root or in a rel="describedby" link.', { helpIcon: false })
+    : badge(l.status, { good: 'Valid', warn: 'Incomplete', bad: 'Invalid' }[l.status], l.issues.join('\n') || 'Follows the llmstxt.org format.', { helpIcon: false });
+  const llmsHelp = l.exists
+    ? `${l.url}${l.declared ? '\nLinked from the page' : ''}\n${plural(l.links, 'link')} in ${plural(l.sections, 'section')}\n\nClick to open`
+    : 'llms.txt is a proposed standard (llmstxt.org): a Markdown file that points AI tools to your key pages. Some AI tools and agents read it; Google says it doesn’t use it.';
+
+  const searchBots = r.crawlers.flatMap((x) => x.bots).filter((b) => b.purpose !== 'training');
+  const trainingBots = r.crawlers.flatMap((x) => x.bots).filter((b) => b.purpose === 'training');
+  const listBots = (bots) => bots.map((b) => `${b.blocked === null ? '?' : b.blocked ? '✕' : '✓'} ${b.token}`).join('\n');
+  const botsKnown = r.robots.state !== 'unknown';
+
+  const markdownHelp = r.markdown.present
+    ? [r.markdown.negotiated && `The server sends Markdown for Accept: text/markdown${r.markdown.tokens ? ` (${r.markdown.tokens} tokens)` : ''}`,
+      r.markdown.alternate && `Markdown version: ${r.markdown.alternate}`].filter(Boolean).join('\n')
+    : 'No Markdown version. Some AI agents ask for text/markdown, which is lighter to read than HTML; Cloudflare, for example, can convert pages for them.';
+  const agentHelp = r.agents.present
+    ? [r.agents.card && `A2A agent card: ${r.agents.card.url}${r.agents.card.name ? ` (${r.agents.card.name})` : ''}`,
+      r.agents.nlweb && `NLWeb endpoint: ${r.agents.nlweb}`].filter(Boolean).join('\n')
+    : 'No A2A agent card (/.well-known/agent-card.json) or NLWeb endpoint. These are new and few sites have them; they don’t count toward the score.';
+  const ldHelp = r.jsonLd.present ? `${plural(r.jsonLd.count, 'block')}${r.jsonLd.types.length ? `\nTypes: ${r.jsonLd.types.join(', ')}` : ''}` : 'No JSON-LD found';
+
+  return `
+    <h2 class="section-title">AI Readiness Score</h2>
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.score}">
+      <div class="progress-fill ${status}" style="width:${r.score}%"></div>
+    </div>
+    <div class="progress-label">${r.score}/100</div>
+
+    <div class="card">
+      <div class="row">
+        ${gauge(pct, c.known ? c.status : 'bad')}
+        <div class="row-body">
+          <div class="row-title">Content Without JavaScript</div>
+          <div class="row-text">${c.known ? `${pct}% of the page text is in the HTML` : esc(c.error)}</div>
+        </div>
+        ${contentBadge}
+      </div>
+      <div class="row ${l.exists ? 'is-link' : ''}"${l.exists ? openAttrs(l.url) : ''}${tipAttr(llmsHelp)}>
+        <div class="row-body">
+          <div class="row-title">${ICONS.llms}llms.txt</div>
+          <div class="row-text indent">${l.exists ? esc(l.title || prettyUrl(l.url)) : '<em>Not found</em>'}</div>
+          ${l.exists && l.summary ? `<div class="row-note indent clamp">${esc(l.summary)}</div>` : ''}
+        </div>
+        ${llmsBadge}
+      </div>
+    </div>
+
+    <div class="split">
+      <div class="split-cell"${r.llmsFull.exists ? openAttrs(r.llmsFull.url) : ''}${tipAttr(r.llmsFull.exists ? `${r.llmsFull.url}\nThe full docs in one Markdown file\nClick to open` : 'No /llms-full.txt (optional: all your docs in one Markdown file)')}>
+        <span class="item-icon">${ICONS.llms}</span><span class="item-label strong">llms-full.txt</span>${optionalIcon(r.llmsFull.exists)}
+      </div>
+      <div class="split-cell"${tipAttr(markdownHelp)}>
+        <span class="item-icon">${ICONS.markdown}</span><span class="item-label strong">Markdown</span>${optionalIcon(r.markdown.present)}
+      </div>
+    </div>
+    <div class="item"${tipAttr(ldHelp)}><span class="item-icon">${ICONS.jsonLd}</span><span class="item-label">Structured Data (JSON-LD)</span>${statusIcon(r.jsonLd.present)}</div>
+    <div class="item"${tipAttr(r.indexable === null ? 'Couldn’t check: the SEO analysis failed.' : r.indexable ? 'Search engines can index this page, so AI search features built on them can use it.' : 'The page isn’t indexable (see the SEO tab).')}><span class="item-icon">${ICONS.tabSeo}</span><span class="item-label">Indexable by Search Engines</span>${r.indexable === null ? ICONS.statusUnknown : statusIcon(r.indexable)}</div>
+    <div class="item"${tipAttr(agentHelp)}><span class="item-icon">${ICONS.agent}</span><span class="item-label">Agent Endpoints <span class="tag">Experimental</span></span>${optionalIcon(r.agents.present)}</div>
+
+    <h2 class="section-title">AI Crawlers</h2>
+    <p class="section-note">${{
+      found: `From <span class="link"${openAttrs(r.robots.url)}>robots.txt</span>, for this page. Blocking training crawlers doesn’t lower the score.`,
+      missing: 'The site has no robots.txt, so every crawler is allowed.',
+      unreachable: `robots.txt answers ${esc(r.robots.status)}, which crawlers treat as blocking the whole site.`,
+      unknown: `Couldn’t read robots.txt${r.robots.error ? ` (${esc(r.robots.error)})` : ''}, so crawler access is unknown.`,
+    }[r.robots.state]}</p>
+    <div class="split split-stats">
+      <div class="split-cell"${tipAttr(`Crawlers that let AI search engines and assistants show and cite this page\n\n${listBots(searchBots)}`)}>
+        <span class="stat-value ${!botsKnown ? 'is-neutral' : r.blockedReach.length ? 'is-warn' : ''}">${botsKnown ? searchBots.length - r.blockedReach.length : '–'}/${searchBots.length}</span>
+        <span class="item-label">AI search allowed</span>
+      </div>
+      <div class="split-cell"${tipAttr(`Crawlers that collect content to train AI models\n\n${listBots(trainingBots)}`)}>
+        <span class="stat-value is-neutral">${botsKnown ? r.blockedTraining.length : '–'}/${trainingBots.length}</span>
+        <span class="item-label">AI training blocked</span>
+      </div>
+    </div>
+    <div class="stack stack-bots">
+      ${r.crawlers.map((x) => `
+        <div class="item item-bots">
+          <span class="item-icon brand">${brandIcon(x.icon)}</span>
+          <span class="item-label strong">${esc(x.company)}</span>
+          <span class="chips">${x.bots.map((b) => chip(b.blocked === null ? 'muted' : b.blocked ? 'bad' : 'ok', b.token, botHelp(b, r.robots))).join('')}</span>
+        </div>`).join('')}
+    </div>
+
+    <h2 class="section-title">AI Usage Preferences</h2>
+    <div class="stack">
+      ${policyItem('AI training', r.policy.training, 'May AI models be trained on this content? (ai-train, train-ai, TDM reservation, noai)')}
+      ${policyItem('AI answers', r.policy.answers, 'May AI tools use this content to answer questions, e.g. grounding or RAG? (ai-input, ai-use)')}
+      ${policyItem('Search', r.policy.search, 'May search engines index it and show links and snippets? (search)')}
+    </div>
+
+    <h2 class="section-title">Recommendations</h2>
+    ${recsBlock(r.recommendations, 'Great job, this page is ready for AI.')}
+  `;
+}
+
 // ---------- Security ----------
 
 function renderSecurity(result, url) {
@@ -288,7 +431,7 @@ function renderSecurity(result, url) {
     : '';
   const rows = result.items.map((i) => `
     <div class="item"${tipAttr(`${i.help}${i.present ? `\n\n${i.source}: ${i.value}` : ''}${i.note ? `\n\n${i.note}` : ''}`)}>
-      <span class="item-label">${esc(i.label)}</span>${result.headersAvailable || i.present ? statusIcon(i.present) : ICONS.statusUnknown}
+      <span class="item-label">${esc(i.label)}</span>${i.present ? statusIcon(true) : result.headersAvailable && !i.legacy ? statusIcon(false) : ICONS.statusUnknown}
     </div>`).join('');
   return `${urlBar(url)}${note}<div class="stack">${httpsRow}${rows}</div>`;
 }

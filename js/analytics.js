@@ -5,6 +5,10 @@ const ANALYTICS_TOOLS = [
   { name: 'Google Tag Manager', icon: 'googletagmanager' },
   { name: 'Matomo', icon: 'matomo' },
   { name: 'Adobe Tag Manager', icon: 'adobe' },
+  { name: 'Meta Pixel', icon: 'meta' },
+  { name: 'Microsoft Clarity', icon: 'clarity' },
+  { name: 'Hotjar', icon: 'hotjar' },
+  { name: 'Plausible', icon: 'plausibleanalytics' },
 ];
 
 function analyzeAnalytics(techData) {
